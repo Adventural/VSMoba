@@ -1,0 +1,569 @@
+{
+  "name": "vsmoba",
+  "displayName": "VSMoba",
+  "description": "VSMoba \u2014 MobaXterm-style SSH/SFTP and split terminal workspace for VS Code.",
+  "version": "0.6.0",
+  "publisher": "vsmoba",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "ssh",
+    "sftp",
+    "remote",
+    "mobaxterm",
+    "terminal"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "vsmoba",
+          "title": "%container.title%",
+          "icon": "media/remote.svg"
+        }
+      ]
+    },
+    "views": {
+      "vsmoba": [
+        {
+          "id": "vsmoba.sessions",
+          "name": "%view.sessions%",
+          "contextualTitle": "VSMoba Sessions",
+          "icon": "media/remote.svg"
+        },
+        {
+          "id": "vsmoba.files",
+          "name": "%view.files%",
+          "contextualTitle": "VSMoba Remote Files",
+          "icon": "media/folder.svg",
+          "showCollapseAll": true
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "vsmoba.sessions",
+        "contents": "%welcome.sessions%"
+      },
+      {
+        "view": "vsmoba.files",
+        "contents": "%welcome.files%"
+      }
+    ],
+    "commands": [
+      {
+        "command": "vsmoba.newSession",
+        "title": "%cmd.newSession%",
+        "category": "VSMoba",
+        "icon": "$(add)"
+      },
+      {
+        "command": "vsmoba.importSshConfig",
+        "title": "%cmd.importSshConfig%",
+        "category": "VSMoba",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "vsmoba.connectSession",
+        "title": "%cmd.connectSession%",
+        "category": "VSMoba",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "vsmoba.disconnectSession",
+        "title": "%cmd.disconnectSession%",
+        "category": "VSMoba",
+        "icon": "$(debug-disconnect)"
+      },
+      {
+        "command": "vsmoba.newTerminal",
+        "title": "%cmd.newTerminal%",
+        "category": "VSMoba",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "vsmoba.openTerminalInEditor",
+        "title": "%cmd.openTerminalInEditor%",
+        "category": "VSMoba",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "vsmoba.duplicateSession",
+        "title": "%cmd.duplicateSession%",
+        "category": "VSMoba",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "vsmoba.duplicateConfig",
+        "title": "%cmd.duplicateConfig%",
+        "category": "VSMoba"
+      },
+      {
+        "command": "vsmoba.editSession",
+        "title": "%cmd.editSession%",
+        "category": "VSMoba",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "vsmoba.deleteSession",
+        "title": "%cmd.deleteSession%",
+        "category": "VSMoba",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "vsmoba.refreshFiles",
+        "title": "%cmd.refreshFiles%",
+        "category": "VSMoba",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "vsmoba.openFile",
+        "title": "%cmd.openFile%",
+        "category": "VSMoba"
+      },
+      {
+        "command": "vsmoba.openFileToSide",
+        "title": "%cmd.openFileToSide%",
+        "category": "VSMoba",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "vsmoba.newFile",
+        "title": "%cmd.newFile%",
+        "category": "VSMoba",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "vsmoba.newFolder",
+        "title": "%cmd.newFolder%",
+        "category": "VSMoba",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "vsmoba.upload",
+        "title": "%cmd.upload%",
+        "category": "VSMoba",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "vsmoba.download",
+        "title": "%cmd.download%",
+        "category": "VSMoba",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "vsmoba.renameEntry",
+        "title": "%cmd.renameEntry%",
+        "category": "VSMoba"
+      },
+      {
+        "command": "vsmoba.deleteEntry",
+        "title": "%cmd.deleteEntry%",
+        "category": "VSMoba",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "vsmoba.copyPath",
+        "title": "%cmd.copyPath%",
+        "category": "VSMoba"
+      },
+      {
+        "command": "vsmoba.showConnections",
+        "title": "%cmd.showConnections%",
+        "category": "VSMoba",
+        "icon": "$(remote)"
+      },
+      {
+        "command": "vsmoba.newSessionManual",
+        "title": "%cmd.newSessionManual%",
+        "category": "VSMoba"
+      },
+      {
+        "command": "vsmoba.layoutSingle",
+        "title": "%cmd.layoutSingle%",
+        "category": "VSMoba",
+        "icon": "$(layout)"
+      },
+      {
+        "command": "vsmoba.layoutHorizontal",
+        "title": "%cmd.layoutHorizontal%",
+        "category": "VSMoba",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "vsmoba.layoutVertical",
+        "title": "%cmd.layoutVertical%",
+        "category": "VSMoba",
+        "icon": "$(split-vertical)"
+      },
+      {
+        "command": "vsmoba.layoutQuad",
+        "title": "%cmd.layoutQuad%",
+        "category": "VSMoba",
+        "icon": "$(window)"
+      },
+      {
+        "command": "vsmoba.duplicateTerminal",
+        "title": "%cmd.duplicateTerminal%",
+        "category": "VSMoba",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "vsmoba.newLocalTerminal",
+        "title": "%cmd.newLocalTerminal%",
+        "category": "VSMoba",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "vsmoba.splitUndo",
+        "title": "%cmd.splitUndo%",
+        "category": "VSMoba",
+        "icon": "$(discard)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "vsmoba.newSession",
+          "when": "view == vsmoba.sessions",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vsmoba.importSshConfig",
+          "when": "view == vsmoba.sessions",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vsmoba.refreshFiles",
+          "when": "view == vsmoba.files",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vsmoba.newFile",
+          "when": "view == vsmoba.files && vsmoba.hasConnection",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vsmoba.newFolder",
+          "when": "view == vsmoba.files && vsmoba.hasConnection",
+          "group": "navigation@3"
+        },
+        {
+          "command": "vsmoba.upload",
+          "when": "view == vsmoba.files && vsmoba.hasConnection",
+          "group": "navigation@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "vsmoba.connectSession",
+          "when": "view == vsmoba.sessions && viewItem == vsmoba.session",
+          "group": "inline@1"
+        },
+        {
+          "command": "vsmoba.disconnectSession",
+          "when": "view == vsmoba.sessions && viewItem == vsmoba.session.connected",
+          "group": "inline@1"
+        },
+        {
+          "command": "vsmoba.newTerminal",
+          "when": "view == vsmoba.sessions && viewItem == vsmoba.session.connected",
+          "group": "inline@2"
+        },
+        {
+          "command": "vsmoba.editSession",
+          "when": "view == vsmoba.sessions && viewItem =~ /vsmoba.session/",
+          "group": "1_modify@1"
+        },
+        {
+          "command": "vsmoba.duplicateConfig",
+          "when": "view == vsmoba.sessions && viewItem =~ /vsmoba.session/",
+          "group": "1_modify@2"
+        },
+        {
+          "command": "vsmoba.duplicateSession",
+          "when": "view == vsmoba.sessions && viewItem =~ /vsmoba.session/",
+          "group": "1_modify@3"
+        },
+        {
+          "command": "vsmoba.deleteSession",
+          "when": "view == vsmoba.sessions && viewItem =~ /vsmoba.session/",
+          "group": "9_danger@1"
+        },
+        {
+          "command": "vsmoba.openFile",
+          "when": "view == vsmoba.files && viewItem == vsmoba.file",
+          "group": "inline@1"
+        },
+        {
+          "command": "vsmoba.openFileToSide",
+          "when": "view == vsmoba.files && viewItem == vsmoba.file",
+          "group": "inline@2"
+        },
+        {
+          "command": "vsmoba.openFile",
+          "when": "view == vsmoba.files && viewItem == vsmoba.file",
+          "group": "1_open@1"
+        },
+        {
+          "command": "vsmoba.openFileToSide",
+          "when": "view == vsmoba.files && viewItem == vsmoba.file",
+          "group": "1_open@2"
+        },
+        {
+          "command": "vsmoba.download",
+          "when": "view == vsmoba.files && viewItem == vsmoba.file",
+          "group": "2_transfer@1"
+        },
+        {
+          "command": "vsmoba.upload",
+          "when": "view == vsmoba.files && viewItem == vsmoba.dir",
+          "group": "2_transfer@1"
+        },
+        {
+          "command": "vsmoba.newFile",
+          "when": "view == vsmoba.files && viewItem == vsmoba.dir",
+          "group": "3_new@1"
+        },
+        {
+          "command": "vsmoba.newFolder",
+          "when": "view == vsmoba.files && viewItem == vsmoba.dir",
+          "group": "3_new@2"
+        },
+        {
+          "command": "vsmoba.renameEntry",
+          "when": "view == vsmoba.files && viewItem =~ /vsmoba.(file|dir)/",
+          "group": "4_edit@1"
+        },
+        {
+          "command": "vsmoba.copyPath",
+          "when": "view == vsmoba.files && viewItem =~ /vsmoba.(file|dir)/",
+          "group": "4_edit@2"
+        },
+        {
+          "command": "vsmoba.deleteEntry",
+          "when": "view == vsmoba.files && viewItem =~ /vsmoba.(file|dir)/",
+          "group": "9_danger@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "vsmoba.connectSession",
+          "when": "vsmoba.hasSession"
+        },
+        {
+          "command": "vsmoba.disconnectSession",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.newTerminal",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.duplicateSession",
+          "when": "vsmoba.hasSession"
+        },
+        {
+          "command": "vsmoba.duplicateConfig",
+          "when": "vsmoba.hasSession"
+        },
+        {
+          "command": "vsmoba.editSession",
+          "when": "vsmoba.hasSession"
+        },
+        {
+          "command": "vsmoba.deleteSession",
+          "when": "vsmoba.hasSession"
+        },
+        {
+          "command": "vsmoba.openTerminalInEditor",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.refreshFiles",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.newFile",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.newFolder",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.upload",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.download",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.renameEntry",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.deleteEntry",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.copyPath",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.showConnections",
+          "when": "vsmoba.hasConnection"
+        },
+        {
+          "command": "vsmoba.layoutSingle",
+          "when": "vsmoba.terminalActive"
+        },
+        {
+          "command": "vsmoba.layoutHorizontal",
+          "when": "vsmoba.terminalActive"
+        },
+        {
+          "command": "vsmoba.layoutVertical",
+          "when": "vsmoba.terminalActive"
+        },
+        {
+          "command": "vsmoba.layoutQuad",
+          "when": "vsmoba.terminalActive"
+        },
+        {
+          "command": "vsmoba.duplicateTerminal",
+          "when": "vsmoba.terminalActive"
+        },
+        {
+          "command": "vsmoba.newSessionManual"
+        },
+        {
+          "command": "vsmoba.newLocalTerminal"
+        },
+        {
+          "command": "vsmoba.splitUndo",
+          "when": "vsmoba.splitActive"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "submenu": "vsmoba.terminalTab",
+          "when": "vsmoba.terminalActive || activeWebviewPanelId == vsmoba.terminal",
+          "group": "1_vsmoba@1"
+        }
+      ],
+      "vsmoba.terminalTab": [
+        {
+          "command": "vsmoba.layoutSingle",
+          "group": "1_layout@1"
+        },
+        {
+          "command": "vsmoba.layoutHorizontal",
+          "group": "1_layout@2"
+        },
+        {
+          "command": "vsmoba.layoutVertical",
+          "group": "1_layout@3"
+        },
+        {
+          "command": "vsmoba.layoutQuad",
+          "group": "1_layout@4"
+        },
+        {
+          "command": "vsmoba.duplicateTerminal",
+          "group": "2_session@1"
+        },
+        {
+          "command": "vsmoba.splitUndo",
+          "when": "vsmoba.splitActive",
+          "group": "1_layout@5"
+        }
+      ],
+      "webview/context": [
+        {
+          "submenu": "vsmoba.terminalTab",
+          "when": "vsmoba.terminalActive",
+          "group": "1_vsmoba@1"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "VSMoba",
+      "properties": {
+        "vsmoba.ssh.connectTimeout": {
+          "type": "number",
+          "default": 15000,
+          "markdownDescription": "%config.connectTimeout%"
+        },
+        "vsmoba.ssh.keepaliveInterval": {
+          "type": "number",
+          "default": 15000,
+          "markdownDescription": "%config.keepaliveInterval%"
+        },
+        "vsmoba.sftp.confirmDelete": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%config.confirmDelete%"
+        },
+        "vsmoba.terminal.cwdFromRemoteRoot": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%config.cwd%"
+        }
+      }
+    },
+    "configurationDefaults": {
+      "chat.disableAIFeatures": true,
+      "chat.commandCenter.enabled": false,
+      "workbench.secondarySideBar.defaultVisibility": "hidden",
+      "workbench.startupEditor": "none",
+      "workbench.tips.enabled": false,
+      "workbench.welcomePage.walkthroughs.openOnInstall": false
+    },
+    "submenus": [
+      {
+        "id": "vsmoba.terminalTab",
+        "label": "VSMoba"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "package": "node esbuild.mjs --production && vsce package --no-dependencies --allow-missing-repository --no-rewrite-relative-links",
+    "demo": "node --import tsx scripts/demo-server.ts .demo-remote 2222"
+  },
+  "dependencies": {
+    "ssh2": "^1.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ssh2": "^1.15.1",
+    "@types/vscode": "^1.96.0",
+    "@vscode/vsce": "^3.2.1",
+    "esbuild": "^0.24.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Adventural/VSMoba.git"
+  },
+  "homepage": "https://github.com/Adventural/VSMoba#readme",
+  "bugs": {
+    "url": "https://github.com/Adventural/VSMoba/issues"
+  }
+}
