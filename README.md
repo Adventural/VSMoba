@@ -17,7 +17,7 @@ VSMoba 把 MobaXterm 的 SSH / SFTP 工作流带进 VS Code：会话、远程文
 ## 安装
 
 ```bash
-code --install-extension vsmoba-0.6.0.vsix
+code --install-extension vsmoba-0.6.1.vsix
 ```
 
 安装后重载 VS Code：命令面板 → **Developer: Reload Window**。

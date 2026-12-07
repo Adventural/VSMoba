@@ -37,6 +37,119 @@ interface PaneDescriptor {
 }
 
 /**
+ * A live terminal process/channel. It outlives its webview tab so merging
+ * tabs into a split view and undoing the split does not restart the shell.
+ * Output is buffered and replayed when a new webview attaches.
+ */
+class TerminalRuntime implements TerminalSourceInfo {
+  readonly key: string;
+  readonly kind: 'ssh' | 'local';
+  readonly title: string;
+  readonly session?: SessionConfig;
+  private readonly source: TerminalSource;
+  private shell: TerminalShell | undefined;
+  private starting: Promise<TerminalShell> | undefined;
+  private buffer = '';
+  private attachment: ((data: string) => void) | undefined;
+  private attachGeneration = 0;
+  private dimensions = { cols: 80, rows: 24 };
+  private closed = false;
+
+  constructor(source: TerminalSource) {
+    this.source = source;
+    this.key = source.key;
+    this.kind = source.kind;
+    this.title = source.title;
+    this.session = source.session;
+  }
+
+  get isClosed(): boolean {
+    return this.closed;
+  }
+
+  async attach(
+    onData: (data: string) => void,
+    cols: number,
+    rows: number,
+  ): Promise<() => void> {
+    const generation = ++this.attachGeneration;
+    const shell = await this.ensureShell({ cols, rows });
+    if (this.closed || generation !== this.attachGeneration) {
+      return () => undefined;
+    }
+    this.attachment = onData;
+    shell.resize(cols, rows);
+    if (this.buffer) {
+      onData(this.buffer);
+    }
+    return () => {
+      if (this.attachment === onData) {
+        this.attachment = undefined;
+      }
+    };
+  }
+
+  write(data: string): void {
+    if (!this.closed) {
+      this.shell?.write(data);
+    }
+  }
+
+  resize(cols: number, rows: number): void {
+    this.dimensions = { cols, rows };
+    if (!this.closed) {
+      this.shell?.resize(cols, rows);
+    }
+  }
+
+  close(): void {
+    if (this.closed) {
+      return;
+    }
+    this.closed = true;
+    this.attachment = undefined;
+    this.shell?.close();
+    this.shell = undefined;
+  }
+
+  private async ensureShell(dimensions: { cols: number; rows: number }): Promise<TerminalShell> {
+    if (this.shell) {
+      return this.shell;
+    }
+    if (!this.starting) {
+      this.starting = this.source
+        .openShell(dimensions)
+        .then((shell) => {
+          if (this.closed) {
+            shell.close();
+            throw new Error('Terminal session was closed');
+          }
+          this.shell = shell;
+          shell.onData((data) => this.handleData(data.toString('utf8')));
+          shell.onClose(() => {
+            this.closed = true;
+          });
+          shell.resize(this.dimensions.cols, this.dimensions.rows);
+          return shell;
+        })
+        .catch((error) => {
+          this.starting = undefined;
+          throw error;
+        });
+    }
+    return await this.starting;
+  }
+
+  private handleData(data: string): void {
+    this.buffer += data;
+    if (this.buffer.length > 2_000_000) {
+      this.buffer = this.buffer.slice(-2_000_000);
+    }
+    this.attachment?.(data);
+  }
+}
+
+/**
  * One global terminal grid in the editor area. Panes are filled, in order,
  * with the terminal sessions that have already been opened (SSH connections
  * and local terminals). Missing sessions leave a blank pane; the same SSH
@@ -44,7 +157,8 @@ interface PaneDescriptor {
  */
 export class TerminalWorkspace implements vscode.Disposable {
   private readonly sessionPanels = new Map<string, TerminalPanel>();
-  private readonly sources = new Map<string, TerminalSource>();
+  private readonly sources = new Map<string, TerminalRuntime>();
+  private readonly keepForSplit = new Set<string>();
   private splitPanel: TerminalPanel | undefined;
   private mergedKeys: string[] = [];
   private splitLayout: TerminalLayout = QUAD_LAYOUT;
@@ -59,20 +173,24 @@ export class TerminalWorkspace implements vscode.Disposable {
   async open(record: ConnectionRecord): Promise<void> {
     await this.closeBottomPanel();
     const key = `ssh:${record.id}`;
-    if (!this.sources.has(key)) {
-      this.sources.set(key, {
+    const existing = this.sources.get(key);
+    if (!existing || existing.isClosed) {
+      this.sources.set(
         key,
-        kind: 'ssh',
-        title: record.session.name,
-        session: record.session,
-        openShell: async (dimensions) =>
-          sshShell(
-            await record.connection.openShell({
-              cols: Math.max(20, dimensions.cols),
-              rows: Math.max(5, dimensions.rows),
-            }),
-          ),
-      });
+        new TerminalRuntime({
+          key,
+          kind: 'ssh',
+          title: record.session.name,
+          session: record.session,
+          openShell: async (dimensions) =>
+            sshShell(
+              await record.connection.openShell({
+                cols: Math.max(20, dimensions.cols),
+                rows: Math.max(5, dimensions.rows),
+              }),
+            ),
+        }),
+      );
     }
     this.createSessionPanel(key);
   }
@@ -81,26 +199,30 @@ export class TerminalWorkspace implements vscode.Disposable {
   async openLocal(session: SessionConfig): Promise<void> {
     await this.closeBottomPanel();
     const key = `local:${session.id}`;
-    if (!this.sources.has(key)) {
+    const existing = this.sources.get(key);
+    if (!existing || existing.isClosed) {
       const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? homedir();
       const scriptPath = path.join(this.mediaRoot.fsPath, 'local-pty.py');
       const shell = process.env.SHELL || '/bin/zsh';
-      this.sources.set(key, {
+      this.sources.set(
         key,
-        kind: 'local',
-        title: session.name,
-        session,
-        openShell: async (dimensions) =>
-          spawnLocalShell({
-            scriptPath,
-            cwd,
-            shell,
-            dimensions: {
-              cols: Math.max(20, dimensions.cols),
-              rows: Math.max(5, dimensions.rows),
-            },
-          }),
-      });
+        new TerminalRuntime({
+          key,
+          kind: 'local',
+          title: session.name,
+          session,
+          openShell: async (dimensions) =>
+            spawnLocalShell({
+              scriptPath,
+              cwd,
+              shell,
+              dimensions: {
+                cols: Math.max(20, dimensions.cols),
+                rows: Math.max(5, dimensions.rows),
+              },
+            }),
+        }),
+      );
     }
     this.createSessionPanel(key);
   }
@@ -171,6 +293,7 @@ export class TerminalWorkspace implements vscode.Disposable {
       .filter((source) => source.session?.id === sessionId)
       .map((source) => source.key);
     for (const key of keys) {
+      this.sources.get(key)?.close();
       this.sources.delete(key);
       this.sessionPanels.get(key)?.dispose();
       this.sessionPanels.delete(key);
@@ -188,14 +311,18 @@ export class TerminalWorkspace implements vscode.Disposable {
   }
 
   dispose(): void {
+    const split = this.splitPanel;
+    this.splitPanel = undefined;
+    this.mergedKeys = [];
     for (const panel of [...this.sessionPanels.values()]) {
       panel.dispose();
     }
     this.sessionPanels.clear();
+    split?.dispose();
+    for (const runtime of this.sources.values()) {
+      runtime.close();
+    }
     this.sources.clear();
-    this.splitPanel?.dispose();
-    this.splitPanel = undefined;
-    this.mergedKeys = [];
     this.setActive(undefined);
   }
 
@@ -215,10 +342,16 @@ export class TerminalWorkspace implements vscode.Disposable {
       this.output,
       this.uniqueTitle(source.title),
       key,
-      (sourceKey, dimensions) => this.openShellFor(sourceKey, dimensions),
+      (sourceKey, onData, cols, rows) => this.attachSession(sourceKey, onData, cols, rows),
+      (sourceKey, data) => this.writeSession(sourceKey, data),
+      (sourceKey, cols, rows) => this.resizeSession(sourceKey, cols, rows),
       () => {
         if (this.sessionPanels.get(key) === panel) {
           this.sessionPanels.delete(key);
+        }
+        if (!this.keepForSplit.delete(key)) {
+          this.sources.get(key)?.close();
+          this.sources.delete(key);
         }
         if (this.activePanel === panel) {
           this.setActive(undefined);
@@ -238,7 +371,9 @@ export class TerminalWorkspace implements vscode.Disposable {
       this.output,
       t('VSMoba Split', 'VSMoba 分屏'),
       undefined,
-      (sourceKey, dimensions) => this.openShellFor(sourceKey, dimensions),
+      (sourceKey, onData, cols, rows) => this.attachSession(sourceKey, onData, cols, rows),
+      (sourceKey, data) => this.writeSession(sourceKey, data),
+      (sourceKey, cols, rows) => this.resizeSession(sourceKey, cols, rows),
       () => {
         if (this.splitPanel !== panel) {
           return;
@@ -268,6 +403,7 @@ export class TerminalWorkspace implements vscode.Disposable {
       const key = next.ownerKey;
       this.mergedKeys.push(key);
       this.sessionPanels.delete(key);
+      this.keepForSplit.add(key);
       next.dispose();
     }
   }
@@ -339,15 +475,28 @@ export class TerminalWorkspace implements vscode.Disposable {
     return [...this.sessionPanels.values()].find((panel) => panel.panel.active);
   }
 
-  private async openShellFor(key: string, dimensions: { cols: number; rows: number }): Promise<TerminalShell> {
-    const source = this.sources.get(key);
-    if (!source) {
+  private async attachSession(
+    key: string,
+    onData: (data: string) => void,
+    cols: number,
+    rows: number,
+  ): Promise<() => void> {
+    const runtime = this.sources.get(key);
+    if (!runtime) {
       throw new Error('Terminal session is no longer available');
     }
-    return await source.openShell(dimensions);
+    return await runtime.attach(onData, cols, rows);
   }
 
-  private descriptorsFor(list: TerminalSource[]): PaneDescriptor[] {
+  private writeSession(key: string, data: string): void {
+    this.sources.get(key)?.write(data);
+  }
+
+  private resizeSession(key: string, cols: number, rows: number): void {
+    this.sources.get(key)?.resize(cols, rows);
+  }
+
+  private descriptorsFor(list: Array<{ key: string; title: string }>): PaneDescriptor[] {
     return list.map((source, index) => ({
       index,
       key: source.key,
@@ -393,7 +542,7 @@ class TerminalPanel implements vscode.Disposable {
   activePane = 0;
   private layout: TerminalLayout = SINGLE_LAYOUT;
   private descriptors: PaneDescriptor[] = [];
-  private readonly channels = new Map<number, { key: string; shell: TerminalShell }>();
+  private readonly channels = new Map<number, { key: string; detach: () => void }>();
   private disposed = false;
   private readonly disposables: vscode.Disposable[] = [];
 
@@ -402,10 +551,14 @@ class TerminalPanel implements vscode.Disposable {
     private readonly output: vscode.OutputChannel,
     title: string,
     readonly ownerKey: string | undefined,
-    private readonly openShellFor: (
+    private readonly attachSession: (
       key: string,
-      dimensions: { cols: number; rows: number },
-    ) => Promise<TerminalShell>,
+      onData: (data: string) => void,
+      cols: number,
+      rows: number,
+    ) => Promise<() => void>,
+    private readonly writeSession: (key: string, data: string) => void,
+    private readonly resizeSession: (key: string, cols: number, rows: number) => void,
     private readonly onDidDispose: () => void,
     private readonly onActiveChanged: (active: boolean) => void,
   ) {
@@ -442,7 +595,7 @@ class TerminalPanel implements vscode.Disposable {
     for (const [pane, entry] of [...this.channels]) {
       const descriptor = descriptors[pane];
       if (!descriptor || descriptor.blank || descriptor.key !== entry.key) {
-        entry.shell.close();
+        entry.detach();
         this.channels.delete(pane);
       }
     }
@@ -467,7 +620,7 @@ class TerminalPanel implements vscode.Disposable {
     }
     this.disposed = true;
     for (const entry of this.channels.values()) {
-      entry.shell.close();
+      entry.detach();
     }
     this.channels.clear();
     for (const disposable of this.disposables.splice(0)) {
@@ -499,19 +652,22 @@ class TerminalPanel implements vscode.Disposable {
         if (!descriptor || descriptor.blank || descriptor.key !== message.key) {
           return;
         }
-        await this.ensureShell(pane, descriptor, message.cols ?? 80, message.rows ?? 24);
+        await this.ensureAttachment(pane, descriptor, message.cols ?? 80, message.rows ?? 24);
         break;
       }
       case 'input': {
         const pane = Number(message.pane ?? 0);
-        this.channels.get(pane)?.shell.write(message.data ?? '');
+        const entry = this.channels.get(pane);
+        if (entry) {
+          this.writeSession(entry.key, message.data ?? '');
+        }
         break;
       }
       case 'resize': {
         const pane = Number(message.pane ?? 0);
         const entry = this.channels.get(pane);
         if (entry && message.cols && message.rows) {
-          entry.shell.resize(message.cols, message.rows);
+          this.resizeSession(entry.key, message.cols, message.rows);
         }
         break;
       }
@@ -520,7 +676,7 @@ class TerminalPanel implements vscode.Disposable {
     }
   }
 
-  private async ensureShell(
+  private async ensureAttachment(
     pane: number,
     descriptor: PaneDescriptor,
     cols: number,
@@ -528,31 +684,30 @@ class TerminalPanel implements vscode.Disposable {
   ): Promise<void> {
     const existing = this.channels.get(pane);
     if (existing?.key === descriptor.key) {
-      existing.shell.resize(cols, rows);
+      this.resizeSession(descriptor.key, cols, rows);
       return;
     }
     if (existing) {
-      existing.shell.close();
+      existing.detach();
       this.channels.delete(pane);
     }
     try {
-      const shell = await this.openShellFor(descriptor.key, { cols, rows });
+      const detach = await this.attachSession(
+        descriptor.key,
+        (data) => this.post({ type: 'data', pane, data }),
+        cols,
+        rows,
+      );
       if (this.disposed) {
-        shell.close();
+        detach();
         return;
       }
       const current = this.descriptors[pane];
       if (!current || current.key !== descriptor.key) {
-        shell.close();
+        detach();
         return;
       }
-      this.channels.set(pane, { key: descriptor.key, shell });
-      shell.onData((data) => this.post({ type: 'data', pane, data: data.toString('utf8') }));
-      shell.onClose(() => {
-        if (this.channels.get(pane)?.shell === shell) {
-          this.channels.delete(pane);
-        }
-      });
+      this.channels.set(pane, { key: descriptor.key, detach });
     } catch (error) {
       this.output.appendLine(`[VSMoba] failed to open terminal ${descriptor.title}: ${String(error)}`);
     }
