@@ -11,13 +11,13 @@ VSMoba 把 MobaXterm 的 SSH / SFTP 工作流带进 VS Code：会话、远程文
 - **撤销分屏**：一键恢复被合并前的独立终端标签页。
 - **远程文件**：SFTP 浏览、打开、编辑、保存、上传、下载、新建、重命名和删除。
 - **快速连接**：支持 `ssh user@host -p port` 输入，也支持从 `~/.ssh/config` 导入主机。
-- **认证方式**：密码或私钥；密码和私钥口令不会写入磁盘，每次连接时输入。
+- **认证方式**：自动尝试 ssh-agent、`~/.ssh` 默认密钥或指定私钥；密钥不可用时再询问密码。密码和私钥口令不会写入磁盘。
 - **中文 / English**：界面跟随 VS Code 语言。
 
 ## 安装
 
 ```bash
-code --install-extension vsmoba-0.6.1.vsix
+code --install-extension vsmoba-0.6.2.vsix
 ```
 
 安装后重载 VS Code：命令面板 → **Developer: Reload Window**。

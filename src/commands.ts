@@ -170,12 +170,13 @@ export function registerCommands(context: vscode.ExtensionContext, deps: Command
     }
   }
 
-  function parseSshTarget(input: string): { username: string; host: string; port: number } | undefined {
+  function parseSshTarget(input: string): { username: string; host: string; port: number; identityFile?: string } | undefined {
     const tokens = input.trim().split(/\s+/).filter(Boolean);
     if (tokens[0]?.toLowerCase() === 'ssh') {
       tokens.shift();
     }
     let port = 22;
+    let identityFile: string | undefined;
     let target: string | undefined;
     for (let index = 0; index < tokens.length; index++) {
       const token = tokens[index];
@@ -187,7 +188,10 @@ export function registerCommands(context: vscode.ExtensionContext, deps: Command
         continue;
       }
       if (token === '-i') {
-        index++;
+        const value = tokens[++index];
+        if (value && !value.startsWith('-')) {
+          identityFile = value;
+        }
         continue;
       }
       if (token.startsWith('-')) {
@@ -206,7 +210,7 @@ export function registerCommands(context: vscode.ExtensionContext, deps: Command
     if (!host || host.includes('/')) {
       return undefined;
     }
-    return { username, host, port };
+    return { username, host, port, identityFile };
   }
 
   async function sshConfigEntry(alias: string) {
@@ -224,10 +228,10 @@ export function registerCommands(context: vscode.ExtensionContext, deps: Command
     const input = await vscode.window.showInputBox({
       title: t('Remote SSH', '远程 SSH'),
       prompt: t(
-        'Enter ssh user@host (optionally -p port), e.g. ssh root@192.168.1.10',
-        '输入 ssh user@host（可带 -p 端口），例如 ssh root@192.168.1.10',
+        'Enter ssh user@host (optionally -p port / -i key), e.g. ssh -i ~/.ssh/id_rsa root@192.168.1.10',
+        '输入 ssh user@host（可带 -p 端口或 -i 私钥），例如 ssh -i ~/.ssh/id_rsa root@192.168.1.10',
       ),
-      placeHolder: 'ssh root@192.168.1.10 -p 22',
+      placeHolder: 'ssh -i ~/.ssh/id_rsa root@192.168.1.10 -p 22',
       ignoreFocusOut: true,
       validateInput: (value) =>
         parseSshTarget(value) ? undefined : t('Use the form ssh user@host', '格式：ssh user@host'),
@@ -243,6 +247,7 @@ export function registerCommands(context: vscode.ExtensionContext, deps: Command
     const host = config?.hostName ?? parsed.host;
     const port = config?.port ?? parsed.port;
     const username = config?.user ?? parsed.username;
+    const identityFile = parsed.identityFile ?? config?.identityFile;
     const existing = store.find(host, port, username);
     const session =
       existing ??
@@ -251,8 +256,8 @@ export function registerCommands(context: vscode.ExtensionContext, deps: Command
         host,
         port,
         username,
-        authMethod: config?.identityFile ? 'privateKey' : 'password',
-        privateKeyPath: config?.identityFile,
+        authMethod: identityFile ? 'privateKey' : 'auto',
+        privateKeyPath: identityFile,
         remoteRoot: '~',
       }));
     await deps.openConnection(session);
@@ -365,7 +370,7 @@ export function registerCommands(context: vscode.ExtensionContext, deps: Command
           host,
           port,
           username,
-          authMethod: entry.identityFile ? 'privateKey' : 'password',
+          authMethod: entry.identityFile ? 'privateKey' : 'auto',
           privateKeyPath: entry.identityFile,
           remoteRoot: '~',
         }));

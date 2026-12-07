@@ -2,7 +2,7 @@
   "name": "vsmoba",
   "displayName": "VSMoba",
   "description": "VSMoba \u2014 MobaXterm-style SSH/SFTP and split terminal workspace for VS Code.",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "publisher": "adventural",
   "license": "MIT",
   "engines": {

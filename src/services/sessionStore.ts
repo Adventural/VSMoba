@@ -24,7 +24,8 @@ function normalizeDraft(draft: SessionDraft): SessionDraft & { kind: SessionKind
   const baseName = kind === 'local' ? '本机终端' : `${username || 'user'}@${host || 'host'}`;
   const name = draft.name.trim() || baseName;
   const remoteRoot = draft.remoteRoot.trim() || (kind === 'local' ? '' : '~');
-  const authMethod: AuthMethod = draft.authMethod === 'privateKey' ? 'privateKey' : 'password';
+  const authMethod: AuthMethod =
+    draft.authMethod === 'privateKey' ? 'privateKey' : draft.authMethod === 'auto' ? 'auto' : 'password';
   return {
     kind,
     name,
@@ -226,7 +227,8 @@ function normalizeLoadedSession(value: unknown): SessionConfig | undefined {
     host: typeof raw.host === 'string' ? raw.host : '',
     port: typeof raw.port === 'number' ? raw.port : 22,
     username: typeof raw.username === 'string' ? raw.username : '',
-    authMethod: raw.authMethod === 'privateKey' ? 'privateKey' : 'password',
+    authMethod:
+      raw.authMethod === 'privateKey' ? 'privateKey' : raw.authMethod === 'auto' ? 'auto' : 'password',
     privateKeyPath: typeof raw.privateKeyPath === 'string' ? raw.privateKeyPath : undefined,
     remoteRoot: typeof raw.remoteRoot === 'string' ? raw.remoteRoot : '~',
     createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : 0,

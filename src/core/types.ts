@@ -1,4 +1,4 @@
-export type AuthMethod = 'password' | 'privateKey';
+export type AuthMethod = 'auto' | 'password' | 'privateKey';
 export type SessionKind = 'ssh' | 'local';
 
 export interface SessionConfig {
@@ -25,6 +25,7 @@ export interface SshCredentials {
   password?: string;
   privateKey?: Buffer;
   passphrase?: string;
+  agent?: string;
 }
 
 export interface SshOptions {

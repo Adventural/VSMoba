@@ -65,7 +65,7 @@ export class SessionForm {
       authMethod:
         session?.authMethod ??
         prefill?.authMethod ??
-        (prefill?.privateKeyPath ? 'privateKey' : 'password'),
+        (prefill?.privateKeyPath ? 'privateKey' : 'auto'),
       privateKeyPath: session?.privateKeyPath ?? prefill?.privateKeyPath ?? '',
       remoteRoot: session?.remoteRoot ?? prefill?.remoteRoot ?? '~',
     };
@@ -126,7 +126,8 @@ export class SessionForm {
     message: FormMessage,
   ): Promise<void> {
     const data = message.data ?? {};
-    const authMethod: AuthMethod = data.authMethod === 'privateKey' ? 'privateKey' : 'password';
+    const authMethod: AuthMethod =
+      data.authMethod === 'privateKey' ? 'privateKey' : data.authMethod === 'auto' ? 'auto' : 'password';
     const draft: SessionDraft = {
       name: (data.name ?? '').trim(),
       host: (data.host ?? '').trim(),
@@ -312,6 +313,7 @@ export class SessionForm {
       <label><span>${t('Username', '用户名')}</span><input id="username" required /></label>
       <label><span>${t('Authentication', '认证方式')}</span>
         <select id="auth">
+          <option value="auto">${t('Auto (key / agent, then password)', '自动（密钥 / agent，失败后询问密码）')}</option>
           <option value="password">${t('Password', '密码')}</option>
           <option value="privateKey">${t('Private key', '私钥')}</option>
         </select>
@@ -363,7 +365,7 @@ export class SessionForm {
     $('host').value = STATE.host || '';
     $('port').value = STATE.port || 22;
     $('username').value = STATE.username || '';
-    auth.value = STATE.authMethod || 'password';
+    auth.value = STATE.authMethod || 'auto';
     $('privateKeyPath').value = STATE.privateKeyPath || '';
     $('remoteRoot').value = STATE.remoteRoot || '~';
     syncAuth();

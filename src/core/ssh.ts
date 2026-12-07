@@ -79,6 +79,7 @@ export class SshConnection {
       ...(credentials.password !== undefined ? { password: credentials.password } : {}),
       ...(credentials.privateKey !== undefined ? { privateKey: credentials.privateKey } : {}),
       ...(credentials.passphrase !== undefined ? { passphrase: credentials.passphrase } : {}),
+      ...(credentials.agent !== undefined ? { agent: credentials.agent } : {}),
       ...(this.options.keepaliveInterval > 0
         ? { keepaliveInterval: this.options.keepaliveInterval }
         : {}),

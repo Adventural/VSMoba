@@ -31,7 +31,22 @@ export class SessionTreeItem extends vscode.TreeItem {
         '',
         `\`${session.username}@${session.host}:${session.port}\``,
         '',
-        t(`Auth: ${session.authMethod === 'password' ? 'Password' : 'Private key'}`, `认证：${session.authMethod === 'password' ? '密码' : '私钥'}`),
+        t(
+          `Auth: ${
+            session.authMethod === 'password'
+              ? 'Password'
+              : session.authMethod === 'auto'
+                ? 'Auto (key / agent, then password)'
+                : 'Private key'
+          }`,
+          `认证：${
+            session.authMethod === 'password'
+              ? '密码'
+              : session.authMethod === 'auto'
+                ? '自动（密钥 / agent，失败后询问密码）'
+                : '私钥'
+          }`,
+        ),
         t(`Root: \`${session.remoteRoot}\``, `根目录：\`${session.remoteRoot}\``),
       ].join('\n'),
     );

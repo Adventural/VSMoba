@@ -1,5 +1,7 @@
+import { execFile } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import { homedir } from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { fingerprintHostKey, HostKeyStore, type KnownHostRecord } from '../core/hostKeys';
 import { expandHomePath } from '../core/sshConfig';
@@ -34,6 +36,7 @@ export class ConnectionManager implements vscode.Disposable {
     private readonly output: vscode.OutputChannel,
   ) {}
 
+
   list(): ConnectionRecord[] {
     return [...this.records.values()].sort((a, b) => b.openedAt - a.openedAt);
   }
@@ -61,38 +64,92 @@ export class ConnectionManager implements vscode.Disposable {
       }
     }
 
-    const credentials = await this.resolveCredentials(session);
-    return await this.openConnection(session, credentials);
+    const keyAttempts = await this.keyAttempts(session);
+    for (const credentials of keyAttempts) {
+      try {
+        return await this.openConnection(session, credentials, true);
+      } catch (error) {
+        if (error instanceof UserCancelledError) {
+          throw error;
+        }
+        if (!isAuthenticationFailure(error)) {
+          throw error;
+        }
+        const label = credentials.agent ? 'ssh-agent' : 'private key';
+        this.output.appendLine(`[${session.name}] ${label} authentication failed, trying next method`);
+      }
+    }
+
+    if (session.authMethod === 'privateKey') {
+      throw new Error(
+        keyAttempts.length === 0
+          ? 'No private key is available for this session.'
+          : 'Private key authentication failed.',
+      );
+    }
+
+    const password = await vscode.window.showInputBox({
+      title: t(`Connect to ${session.name}`, `连接到 ${session.name}`),
+      prompt: t(
+        `Password for ${session.username}@${session.host}`,
+        `${session.username}@${session.host} 的密码`,
+      ),
+      password: true,
+      ignoreFocusOut: true,
+    });
+    if (password === undefined) {
+      throw new UserCancelledError();
+    }
+    return await this.openConnection(session, { password }, false);
   }
 
-  private async resolveCredentials(session: SessionConfig): Promise<SshCredentials> {
-    if (session.authMethod === 'password') {
-      const password = await vscode.window.showInputBox({
-        title: t(`Connect to ${session.name}`, `连接到 ${session.name}`),
-        prompt: t(
-          `Password for ${session.username}@${session.host}`,
-          `${session.username}@${session.host} 的密码`,
-        ),
-        password: true,
-        ignoreFocusOut: true,
-      });
-      if (password === undefined) {
-        throw new UserCancelledError();
+  /**
+   * Public-key/agent attempts. Explicit IdentityFile / `ssh -i` wins, then
+   * ssh-agent, then the usual default keys under ~/.ssh.
+   */
+  private async agentHasKeys(): Promise<boolean> {
+    return await new Promise<boolean>((resolve) => {
+      try {
+        execFile('ssh-add', ['-l'], { timeout: 1500 }, (error) => {
+          resolve(!error);
+        });
+      } catch {
+        resolve(false);
       }
-      return { password };
+    });
+  }
+
+  private async keyAttempts(session: SessionConfig): Promise<SshCredentials[]> {
+    const attempts: SshCredentials[] = [];
+    const seen = new Set<string>();
+    const addKey = async (keyPath: string, required: boolean): Promise<void> => {
+      if (seen.has(keyPath)) {
+        return;
+      }
+      seen.add(keyPath);
+      try {
+        const privateKey = await fs.readFile(keyPath);
+        attempts.push({ privateKey });
+      } catch {
+        if (required) {
+          throw new Error(`Cannot read private key: ${keyPath}`);
+        }
+      }
+    };
+
+    if (session.privateKeyPath) {
+      await addKey(expandHomePath(session.privateKeyPath, homedir()), true);
     }
 
-    if (!session.privateKeyPath) {
-      throw new Error('This session has no private key configured.');
+    const agent = process.env.SSH_AUTH_SOCK;
+    if (agent && (await this.agentHasKeys())) {
+      attempts.push({ agent });
     }
-    const keyPath = expandHomePath(session.privateKeyPath, homedir());
-    let privateKey: Buffer;
-    try {
-      privateKey = await fs.readFile(keyPath);
-    } catch {
-      throw new Error(`Cannot read private key: ${keyPath}`);
+
+    for (const name of ['id_ed25519', 'id_rsa', 'id_ecdsa', 'id_dsa']) {
+      await addKey(path.join(homedir(), '.ssh', name), false);
     }
-    return { privateKey };
+    return attempts;
   }
 
   private sshOptions(): SshOptions {
@@ -106,6 +163,7 @@ export class ConnectionManager implements vscode.Disposable {
   private async openConnection(
     session: SessionConfig,
     initialCredentials: SshCredentials,
+    keyBased: boolean,
   ): Promise<ConnectionRecord> {
     let credentials = initialCredentials;
     let known: KnownHostRecord | undefined = this.hostKeys.get(session.host, session.port);
@@ -142,7 +200,8 @@ export class ConnectionManager implements vscode.Disposable {
         }
 
         if (
-          session.authMethod === 'privateKey' &&
+          keyBased &&
+          credentials.privateKey !== undefined &&
           credentials.passphrase === undefined &&
           isPassphraseError(message)
         ) {
@@ -265,4 +324,13 @@ export class ConnectionManager implements vscode.Disposable {
     );
     this.changeEmitter.fire();
   }
+}
+
+
+function isAuthenticationFailure(error: unknown): boolean {
+  const level = (error as { level?: string } | undefined)?.level;
+  if (level === 'client-authentication') {
+    return true;
+  }
+  return /authentication methods failed|authentication failed|publickey/i.test(errorMessage(error));
 }
